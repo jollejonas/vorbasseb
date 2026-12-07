@@ -1,3 +1,4 @@
+import { orderSender } from "@/lib/pickup-notice";
 import { loadOrderEmailHistory } from "@/lib/order-email-history";
 import { OrderEmailHistory } from "@/components/admin/OrderEmailHistory";
 import { orderImage } from "@/lib/order-image";
@@ -339,9 +340,9 @@ export default async function AdminOrderDetailPage({ params }: Params) {
         orderId={order.id}
         orderNumber={order.orderNumber}
         recipient={order.guestEmail || order.user?.email || null}
-        sender={process.env.RESEND_FROM_EMAIL || ""}
+        sender={orderSender}
         pickup={order.deliveryMethod === "PICKUP" && !order.refunded && ["PAID", "AWAITING_PICKUP", "PICKUP_READY"].includes(order.status)}
-        mailConfigured={Boolean(process.env.RESEND_FROM_EMAIL && process.env.RESEND_API_KEY)}
+        mailConfigured={Boolean(process.env.RESEND_API_KEY)}
         available={emailHistory.available}
         emails={emailHistory.emails.map(email => ({ ...email, createdAt: email.createdAt.toISOString(), sentAt: email.sentAt?.toISOString() ?? null }))}
       />

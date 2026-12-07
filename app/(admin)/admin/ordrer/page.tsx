@@ -1,3 +1,5 @@
+import { BulkPickup } from "@/components/admin/BulkPickup";
+import { eligibleForPickup } from "@/lib/pickup-notice";
 import OrderSlipsPdf from "@/components/admin/OrderSlipsPdf";
 import { activeOrdersWhere } from "@/lib/active-orders";
 import { ReconcileOrder } from "@/components/admin/ReconcileOrder";
@@ -54,7 +56,7 @@ export default async function AdminOrdrerPage({ searchParams }: Props) {
         include: { sku: { include: { product: true } } },
       },
       shippingAddress: true,
-      user: { select: { name: true, customerNumber: true } },
+      user: { select: { name: true, email: true, customerNumber: true } },
     },
     orderBy: { createdAt: "desc" },
   });
@@ -80,6 +82,10 @@ export default async function AdminOrdrerPage({ searchParams }: Props) {
         <OrderFilters total={orders.length} />
       </Suspense>
 
+      <BulkPickup key={JSON.stringify([q, status, levering])} rows={orders.filter(eligibleForPickup).flatMap(order => {
+        const email = order.guestEmail || order.user?.email;
+        return email ? [{ id: order.id, number: order.orderNumber!, name: order.customerName || order.user?.name || "", email }] : [];
+      })} />
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>

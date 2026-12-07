@@ -6,7 +6,7 @@ const ts = require('typescript');
 function load(file, mocks) {
   const exports = {};
   const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  vm.runInNewContext(source, { exports, process: { env: { RESEND_FROM_EMAIL: 'Club <shop@example.com>' } }, require(n) { return mocks[n] ?? require(n); } });
+  vm.runInNewContext(source, { exports, process: { env: { RESEND_FROM_EMAIL: 'Club <shop@example.com>' } }, require(n) { if (n === "@/lib/pickup-notice") return load("lib/pickup-notice.ts", {}); return mocks[n] ?? require(n); } });
   return exports;
 }
 const input = { orderId: 'order', requestKey: 'request', kind: 'UPDATE', automatic: false, triggeredBy: 'Admin', from: 'shop@example.com', to: 'customer@example.com', subject: 'Opdatering', html: '<p>Præcist indhold</p>' };
@@ -37,6 +37,7 @@ test('stores exact envelope/content before sending; acceptance has provider ID a
   assert.equal(result.providerId, 'provider-id');
   assert.ok(result.sentAt);
   assert.equal(f.calls[0][0].to, input.to);
+  assert.equal(f.calls[0][0].replyTo, 'mathias@nemsport.dk');
   assert.equal(f.calls[0][1].idempotencyKey, 'order-email/mail-0');
   await f.sendOrderEmail(input);
   assert.equal(f.calls.length, 1);
@@ -107,4 +108,27 @@ test('missing table preserves automatic email delivery but never sends unlogged 
   failure = { code: 'P2021', meta: { table: 'public.Unrelated' } };
   await assert.rejects(sendOrderEmail({ ...input, automatic: true }));
   assert.equal(calls.length, 1);
+});
+
+test('pickup selection uses the order recipient, rejects shipping and skips an already accepted notice', async () => {
+  const order = { id: 'one', orderNumber: 51, guestEmail: 'customer@example.com', deliveryMethod: 'PICKUP', status: 'PAID', refunded: false };
+  const history = [];
+  const { POST } = load('app/api/orders/[id]/emails/route.ts', {
+    '@/auth': { auth: async () => ({ user: { role: 'ADMIN', name: 'Admin' } }) },
+    '@/lib/prisma': { prisma: { order: { findUnique: async () => order }, orderEmail: { findMany: async () => history } } },
+    '@/lib/order-email': { manualOrderEmailHtml: s => s, sendOrderEmail: async args => {
+      assert.equal(args.from, 'vorbassebk@danicus.dk');
+      assert.equal(args.to, order.guestEmail);
+      assert.match(args.html, /boldrummet/);
+      assert.equal(args.requestKey, 'pickup/one/0');
+      history.push({ status: 'ACCEPTED' });
+      return history[0];
+    } },
+  });
+  const call = () => POST({ json: async () => ({ kind: 'PICKUP_NOTICE' }) }, { params: Promise.resolve({ id: order.id }) });
+  assert.equal((await call()).status, 200);
+  assert.equal((await (await call()).json()).existing, true);
+  order.deliveryMethod = 'SHIPPING';
+  assert.equal((await call()).status, 409);
+  assert.equal(history.length, 1);
 });

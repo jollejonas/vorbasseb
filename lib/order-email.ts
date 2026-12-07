@@ -1,12 +1,14 @@
 import { Resend } from "resend";
 import { prisma } from "@/lib/prisma";
 
+import { orderReplyTo } from "@/lib/pickup-notice";
+
 const resend = new Resend(process.env.RESEND_API_KEY);
 
 type OrderEmailInput = {
   orderId: string;
   requestKey?: string;
-  kind: "CONFIRMATION" | "SHIPPING" | "UPDATE";
+  kind: "CONFIRMATION" | "SHIPPING" | "UPDATE" | "PICKUP_NOTICE";
   automatic: boolean;
   triggeredBy?: string;
   from: string;
@@ -28,7 +30,7 @@ export async function sendOrderEmail(input: OrderEmailInput) {
         (dbError.meta?.modelName === "OrderEmail" || dbError.meta?.table?.endsWith("OrderEmail"))) {
       console.error("OrderEmail table missing: automatic notification sent without history");
       const result = await resend.emails.send({
-        from: input.from, to: input.to, subject: input.subject, html: input.html,
+        replyTo: orderReplyTo, from: input.from, to: input.to, subject: input.subject, html: input.html,
       }, { idempotencyKey: `order-email-rollout/${input.orderId}/${input.kind}` });
       if (result.error || !result.data?.id) throw new Error("Automatic order email was not accepted");
       return { status: "ACCEPTED", providerId: result.data.id };
@@ -44,7 +46,7 @@ export async function sendOrderEmail(input: OrderEmailInput) {
   let result;
   try {
     result = await resend.emails.send({
-      from: log.from, to: log.to, subject: log.subject, html: log.html,
+      replyTo: orderReplyTo, from: log.from, to: log.to, subject: log.subject, html: log.html,
     }, { idempotencyKey: `order-email/${log.id}` });
   } catch {
     // A timeout can happen after acceptance. Do not label it as a definite failure.
@@ -54,7 +56,7 @@ export async function sendOrderEmail(input: OrderEmailInput) {
   }
   if (result.error) {
     return prisma.orderEmail.update({ where: { id: log.id }, data: {
-      status: "FAILED", error: "Mailtjenesten afviste afsendelsen.",
+      status: result.error.statusCode === null || (result.error.statusCode ?? 0) >= 500 ? "UNKNOWN" : "FAILED", error: result.error.message || "Mailtjenesten afviste afsendelsen.",
     } });
   }
   return prisma.orderEmail.update({ where: { id: log.id }, data: {

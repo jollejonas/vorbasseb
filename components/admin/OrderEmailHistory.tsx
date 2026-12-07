@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { pickupNotice, orderReplyTo } from "@/lib/pickup-notice";
 import { useRouter } from "next/navigation";
 
 type EmailEntry = {
@@ -12,7 +13,7 @@ const statuses: Record<string, string> = {
   ACCEPTED: "Afsendt til mailtjenesten", FAILED: "Afsendelse afvist",
   PENDING: "Afventer bekræftelse", UNKNOWN: "Afsendelse uafklaret",
 };
-const kinds: Record<string, string> = { CONFIRMATION: "Ordrebekræftelse", SHIPPING: "Forsendelsesbesked", UPDATE: "Manuel opdatering" };
+const kinds: Record<string, string> = { PICKUP_NOTICE: "Afhentningsbesked", CONFIRMATION: "Ordrebekræftelse", SHIPPING: "Forsendelsesbesked", UPDATE: "Manuel opdatering" };
 const date = (value: string) => new Intl.DateTimeFormat("da-DK", { dateStyle: "short", timeStyle: "medium", timeZone: "Europe/Copenhagen" }).format(new Date(value));
 
 export function OrderEmailHistory({ orderId, orderNumber, recipient, sender, emails, pickup, mailConfigured, available = true }: {
@@ -88,10 +89,11 @@ export function OrderEmailHistory({ orderId, orderNumber, recipient, sender, ema
     </div>
     <form onSubmit={send} className="space-y-3 border-t pt-5">
       <h3 className="font-semibold">Send en opdatering</h3>
-      <p className="text-sm text-gray-500">Til: {recipient || "Ingen e-mailadresse på ordren"}<br />Fra: {sender || "Afsender ikke konfigureret"}</p>
+      <p className="text-sm text-gray-500">Til: {recipient || "Ingen e-mailadresse på ordren"}<br />Fra: {sender || "Afsender ikke konfigureret"}<br />Svar til: {orderReplyTo}</p>
       {pickup && <button type="button" disabled={sending} className="rounded-lg border px-4 py-2 text-sm font-semibold" onClick={() => {
-        setSubject(`Ordre #${orderNumber} er klar til afhentning i boldrummet`);
-        setMessage(`Hej!\n\nDin pakke fra Vorbasse Boldklub er klar. Du kan hente den i boldrummet i klubben. Dit ordrenummer er #${orderNumber}.\n\nVenlig hilsen\nVorbasse Boldklub`);
+        const notice = pickupNotice(orderNumber);
+        setSubject(notice.subject);
+        setMessage(notice.message);
         setFeedback("");
       }}>Brug afhentningsbesked til boldrummet</button>}
       {!mailConfigured && <p role="alert" className="text-sm text-amber-900">Mailtjenesten mangler en API-nøgle eller en afsenderadresse i Vercel.</p>}
