@@ -1,4 +1,4 @@
-export const orderSender = "vorbassebk@danicus.dk";
+export const orderSender = "vorbassebk@nemsport.dk";
 export const orderReplyTo = "mathias@nemsport.dk";
 
 export function pickupNotice(number: number) {

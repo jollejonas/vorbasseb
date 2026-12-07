@@ -117,7 +117,7 @@ test('pickup selection uses the order recipient, rejects shipping and skips an a
     '@/auth': { auth: async () => ({ user: { role: 'ADMIN', name: 'Admin' } }) },
     '@/lib/prisma': { prisma: { order: { findUnique: async () => order }, orderEmail: { findMany: async () => history } } },
     '@/lib/order-email': { manualOrderEmailHtml: s => s, sendOrderEmail: async args => {
-      assert.equal(args.from, 'vorbassebk@danicus.dk');
+      assert.equal(args.from, 'vorbassebk@nemsport.dk');
       assert.equal(args.to, order.guestEmail);
       assert.match(args.html, /boldrummet/);
       assert.equal(args.requestKey, 'pickup/one/0');
