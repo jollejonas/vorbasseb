@@ -6,7 +6,7 @@ type PickupOrder = { id: string; orderNumber: number | null; deliveryMethod: str
 export async function pickupNoticeHistory(orders: PickupOrder[]) {
   const subjects = new Map(orders.filter(o => o.deliveryMethod === "PICKUP" && o.orderNumber !== null)
     .map(o => [o.id, pickupNotice(o.orderNumber!).subject]));
-  const notices = new Map<string, { label: string; sent: boolean; canSend: boolean }>();
+  const notices = new Map<string, { label: string; sent: boolean; canSend: boolean; unavailable?: boolean }>();
   if (subjects.size) {
     try {
       const entries = await prisma.orderEmail.findMany({
@@ -27,7 +27,7 @@ export async function pickupNoticeHistory(orders: PickupOrder[]) {
         notices.set(entry.orderId, { sent, canSend, label: text + " · " + format.format(entry.sentAt ?? entry.createdAt) });
       }
     } catch {
-      return () => ({ sent: false, canSend: false, label: "Mailhistorik utilgængelig" });
+      return () => ({ sent: false, canSend: false, unavailable: true, label: "Mailhistorik utilgængelig" });
     }
   }
   return (id: string) => notices.get(id) ?? { sent: false, canSend: true, label: "Ingen registreret afhentningsbesked" };

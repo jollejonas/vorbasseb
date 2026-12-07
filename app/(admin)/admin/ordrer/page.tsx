@@ -39,7 +39,10 @@ export default async function AdminOrdrerPage({ searchParams }: Props) {
     where.status = status as Prisma.EnumOrderStatusFilter;
   }
 
-  if (levering === "SHIPPING" || levering === "PICKUP") {
+  const missingNotice = levering === "mangler-besked";
+  if (missingNotice) {
+    where.deliveryMethod = "PICKUP";
+  } else if (levering === "SHIPPING" || levering === "PICKUP") {
     where.deliveryMethod = levering;
   }
 
@@ -50,7 +53,7 @@ export default async function AdminOrdrerPage({ searchParams }: Props) {
     ];
   }
 
-  const orders = await prisma.order.findMany({
+  const matchingOrders = await prisma.order.findMany({
     where,
     include: {
       items: {
@@ -62,7 +65,10 @@ export default async function AdminOrdrerPage({ searchParams }: Props) {
     orderBy: { createdAt: "desc" },
   });
 
-  const noticeFor = await pickupNoticeHistory(orders);
+  const candidates = missingNotice ? matchingOrders.filter(eligibleForPickup) : matchingOrders;
+  const noticeFor = await pickupNoticeHistory(candidates);
+  const orders = missingNotice ? candidates.filter(order => noticeFor(order.id).canSend) : candidates;
+  const historyUnavailable = missingNotice && candidates.length > 0 && noticeFor(candidates[0].id).unavailable;
   type OrderWithItems = (typeof orders)[number];
 
   return (
@@ -104,8 +110,8 @@ export default async function AdminOrdrerPage({ searchParams }: Props) {
           <tbody className="divide-y divide-gray-100">
             {orders.length === 0 ? (
               <tr>
-                <td colSpan={6} className="py-12 text-center text-gray-400 italic">
-                  Ingen ordrer matcher de valgte filtre
+                <td colSpan={7} className="py-12 text-center text-gray-400 italic">
+                  {historyUnavailable ? "Mailhistorikken er utilgængelig. Prøv igen for at se, hvem der mangler besked." : "Ingen ordrer matcher de valgte filtre"}
                 </td>
               </tr>
             ) : (

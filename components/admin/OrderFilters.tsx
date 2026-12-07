@@ -54,6 +54,7 @@ export function OrderFilters({ total }: { total: number }) {
 
       {/* Delivery method filter */}
       <select
+        aria-label="Levering og afhentningsbesked"
         value={levering}
         onChange={(e) => update("levering", e.target.value)}
         className="border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-secondary"
@@ -61,6 +62,7 @@ export function OrderFilters({ total }: { total: number }) {
         <option value="">Alle leveringer</option>
         <option value="SHIPPING">Levering</option>
         <option value="PICKUP">Afhentning</option>
+        <option value="mangler-besked">Afhentning – mangler besked om boldrummet</option>
       </select>
 
       {/* Text search */}
