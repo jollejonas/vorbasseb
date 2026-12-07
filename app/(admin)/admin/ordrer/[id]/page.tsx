@@ -340,6 +340,8 @@ export default async function AdminOrderDetailPage({ params }: Params) {
         orderNumber={order.orderNumber}
         recipient={order.guestEmail || order.user?.email || null}
         sender={process.env.RESEND_FROM_EMAIL || ""}
+        pickup={order.deliveryMethod === "PICKUP" && !order.refunded && ["PAID", "AWAITING_PICKUP", "PICKUP_READY"].includes(order.status)}
+        mailConfigured={Boolean(process.env.RESEND_FROM_EMAIL && process.env.RESEND_API_KEY)}
         available={emailHistory.available}
         emails={emailHistory.emails.map(email => ({ ...email, createdAt: email.createdAt.toISOString(), sentAt: email.sentAt?.toISOString() ?? null }))}
       />
