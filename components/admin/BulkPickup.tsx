@@ -1,14 +1,17 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { orderReplyTo, orderSender, pickupNotice } from "@/lib/pickup-notice";
 
-type Row = { id: string; number: number; name: string; email: string };
+type Row = { id: string; number: number; name: string; email: string; notice: { label: string; canSend: boolean } };
 export function BulkPickup({ rows }: { rows: Row[] }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [results, setResults] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const router = useRouter();
   const lock = useRef(false);
-  const targets = rows.filter(row => selected.includes(row.id));
+  const selectable = rows.filter(row => row.notice.canSend && !["Afsendt", "Allerede afsendt"].includes(results[row.id]));
+  const targets = selectable.filter(row => selected.includes(row.id));
   async function send() {
     if (lock.current || !targets.length) return;
     lock.current = true;
@@ -28,17 +31,17 @@ export function BulkPickup({ rows }: { rows: Row[] }) {
         } catch { label = "Uafklaret – kontrollér mailhistorikken"; }
         setResults(previous => ({ ...previous, [row.id]: label }));
       }
-    } finally { lock.current = false; setBusy(false); }
+    } finally { lock.current = false; setBusy(false); router.refresh(); }
   }
   return <details className="my-4 rounded-lg border p-4">
     <summary className="cursor-pointer font-semibold">Send afhentningsbeskeder til flere ordrer</summary>
     <p className="my-3 text-sm">Vælg de pakker, der ligger klar i boldrummet. Hver kunde får en separat mail med sit ordrenummer.</p>
     <fieldset disabled={busy}>
-      <label className="block font-medium"><input type="checkbox" checked={rows.length > 0 && targets.length === rows.length}
-        onChange={e => setSelected(e.target.checked ? rows.map(row => row.id) : [])} /> Vælg alle viste afhentningsordrer ({rows.length})</label>
+      <label className="block font-medium"><input type="checkbox" checked={selectable.length > 0 && targets.length === selectable.length}
+        onChange={e => setSelected(e.target.checked ? selectable.map(row => row.id) : [])} /> Vælg alle viste afhentningsordrer ({selectable.length})</label>
       <div className="my-3 max-h-80 overflow-y-auto">{rows.map(row => <label key={row.id} className="block border-t py-2 text-sm">
-        <input type="checkbox" checked={selected.includes(row.id)} onChange={e => setSelected(ids => e.target.checked ? [...ids, row.id] : ids.filter(id => id !== row.id))} />
-        {" "}#{row.number} · {row.name} · {row.email} <strong>{results[row.id]}</strong>
+        <input type="checkbox" disabled={!selectable.includes(row)} checked={targets.includes(row)} onChange={e => setSelected(ids => e.target.checked ? [...ids, row.id] : ids.filter(id => id !== row.id))} />
+        {" "}#{row.number} · {row.name} · {row.email} <strong>{results[row.id] || row.notice.label}</strong>
       </label>)}</div>
     </fieldset>
     {targets.length > 0 && <div className="mb-3 rounded bg-gray-50 p-3 text-sm"><p>Fra: {orderSender} · Svar til: {orderReplyTo}</p>

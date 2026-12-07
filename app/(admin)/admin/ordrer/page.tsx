@@ -1,3 +1,4 @@
+import { pickupNoticeHistory } from "@/lib/pickup-notice-history";
 import { BulkPickup } from "@/components/admin/BulkPickup";
 import { eligibleForPickup } from "@/lib/pickup-notice";
 import OrderSlipsPdf from "@/components/admin/OrderSlipsPdf";
@@ -61,6 +62,7 @@ export default async function AdminOrdrerPage({ searchParams }: Props) {
     orderBy: { createdAt: "desc" },
   });
 
+  const noticeFor = await pickupNoticeHistory(orders);
   type OrderWithItems = (typeof orders)[number];
 
   return (
@@ -84,7 +86,7 @@ export default async function AdminOrdrerPage({ searchParams }: Props) {
 
       <BulkPickup key={JSON.stringify([q, status, levering])} rows={orders.filter(eligibleForPickup).flatMap(order => {
         const email = order.guestEmail || order.user?.email;
-        return email ? [{ id: order.id, number: order.orderNumber!, name: order.customerName || order.user?.name || "", email }] : [];
+        return email ? [{ id: order.id, number: order.orderNumber!, notice: noticeFor(order.id), name: order.customerName || order.user?.name || "", email }] : [];
       })} />
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -125,7 +127,11 @@ export default async function AdminOrdrerPage({ searchParams }: Props) {
                   </td>
                   <td className="py-4 pr-4">
                     <p className="font-medium">{order.customerName ?? order.user?.name ?? "–"}</p>
-                    <p className="text-xs text-gray-400">{order.guestEmail ?? ""}</p>
+                    <p className="text-xs text-gray-400">{order.guestEmail || order.user?.email || ""}</p>
+                    {order.deliveryMethod === "PICKUP" && <p className={noticeFor(order.id).sent
+                      ? "mt-1 text-xs font-semibold text-green-700" : "mt-1 text-xs text-gray-600"}>
+                      {noticeFor(order.id).label}
+                    </p>}
                   </td>
                   <td className="py-4 pr-4">
                     <ul className="space-y-0.5">

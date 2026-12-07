@@ -132,3 +132,22 @@ test('pickup selection uses the order recipient, rejects shipping and skips an a
   assert.equal((await call()).status, 409);
   assert.equal(history.length, 1);
 });
+
+test('list recognises accepted pickup notices and legacy subjects, keeping failed and unrelated messages distinct', async () => {
+  const subject = 'Ordre #51 er klar til afhentning i boldrummet';
+  const base = { subject, kind: 'PICKUP_NOTICE', createdAt: new Date('2026-12-07T12:15:00Z') };
+  const rows = [
+    { ...base, orderId: '51', status: 'FAILED' }, { ...base, orderId: '51', kind: 'UPDATE', status: 'ACCEPTED' },
+    { ...base, orderId: '52', kind: 'UPDATE', status: 'ACCEPTED' },
+    { ...base, orderId: '53', status: 'FAILED' }, { ...base, orderId: '54', status: 'UNKNOWN' },
+  ];
+  const { pickupNoticeHistory } = load('lib/pickup-notice-history.ts', {
+    '@/lib/prisma': { prisma: { orderEmail: { findMany: async () => rows } } },
+  });
+  const result = await pickupNoticeHistory([51, 52, 53, 54].map(n => ({ id: String(n), orderNumber: n, deliveryMethod: 'PICKUP' })));
+  assert.equal(result('51').sent, true);
+  assert.match(result('51').label, /13.15/);
+  assert.equal(result('52').sent, false);
+  assert.equal(result('53').canSend, true);
+  assert.equal(result('54').canSend, false);
+});
